@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fusion Godot</title>
+<style>
+html,body{margin:0;height:100%;background:#1b1d22;color:#eee;font:16px system-ui,sans-serif}
+form{height:100%;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center}
+input,button{font:inherit;padding:10px 14px;border-radius:8px;border:1px solid #555;background:#2a2d34;color:#eee}
+button{cursor:pointer}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+#s{position:fixed;right:10px;bottom:10px;z-index:2;opacity:.75;padding:6px 10px;font-size:13px}
+</style>
+<form id="f"><b>Metal Slug Attack Fusion - Godot</b><input id="p" type="password" placeholder="Password" autocomplete="current-password" autofocus><button>Open with sound</button></form>
+<script>
+const $ = (i) => document.getElementById(i);
+let ctx, gain, on = true, at = 0, rest = new Uint8Array(0);
+function play(bytes) {
+  const all = new Uint8Array(rest.length + bytes.length); all.set(rest); all.set(bytes, rest.length);
+  const n = all.length >> 2; rest = all.slice(n * 4); if (!n) return;
+  const v = new DataView(all.buffer), b = ctx.createBuffer(2, n, 32000), l = b.getChannelData(0), r = b.getChannelData(1);
+  for (let i = 0; i < n; i++) { l[i] = v.getInt16(i * 4, true) / 32768; r[i] = v.getInt16(i * 4 + 2, true) / 32768; }
+  const now = ctx.currentTime; if (at < now) at = now + 0.12; if (at > now + 0.6) return;
+  const s = ctx.createBufferSource(); s.buffer = b; s.connect(gain); s.start(at); at += b.duration;
+}
+function sound(token) {
+  const w = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/websockify?token=${token}`, ['binary']);
+  w.binaryType = 'arraybuffer'; w.onmessage = (e) => { window.soundBytes = (window.soundBytes || 0) + e.data.byteLength; play(new Uint8Array(e.data)); };
+  w.onclose = () => { rest = new Uint8Array(0); setTimeout(() => sound(token), 2000); };
+}
+$('f').onsubmit = async (e) => {
+  e.preventDefault(); const p = $('p').value; if (!p) return;
+  ctx = new AudioContext(); gain = ctx.createGain(); gain.connect(ctx.destination); ctx.resume();
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('sound:' + p));
+  sound([...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40));
+  const i = document.createElement('iframe'); i.allow = 'clipboard-read; clipboard-write; fullscreen';
+  i.src = 'vnc.html#autoconnect=true&resize=scale&reconnect=true&path=' + encodeURIComponent('websockify?token=vnc') + '&password=' + encodeURIComponent(p);
+  const b = document.createElement('button'); b.id = 's'; b.textContent = 'Sound on';
+  b.onclick = () => { on = !on; gain.gain.value = on ? 1 : 0; b.textContent = on ? 'Sound on' : 'Sound off'; };
+  $('f').remove(); document.body.append(i, b); i.onload = () => i.focus();
+};
+</script>
