@@ -4,7 +4,7 @@ if [ "$(id -u)" = 0 ]; then
     [ -n "$VNC_PASS" ] || { echo "VNC_PASS is not set"; exit 1; }
     mkdir -p /home/godot/data/share /home/godot/data/config
     chown godot:godot /home/godot/data /home/godot/data/share /home/godot/data/config
-    x11vnc -storepasswd "$VNC_PASS" /home/godot/.vncpass >/dev/null 2>&1
+    printf '%s' "$VNC_PASS" | tigervncpasswd -f > /home/godot/.vncpass
     chown godot:godot /home/godot/.vncpass && chmod 600 /home/godot/.vncpass
     printf 'vnc: localhost:%s\n%s: localhost:5998\n' "$VNC_PORT" "$(printf 'sound:%s' "$VNC_PASS" | sha256sum | cut -c1-40)" > /home/godot/.targets
     chown godot:godot /home/godot/.targets && chmod 600 /home/godot/.targets
@@ -14,10 +14,10 @@ if [ "$(id -u)" = 0 ]; then
 fi
 cd /home/godot
 keep() { while true; do "$@"; echo "restarting: $1"; sleep 2; done; }
-keep Xvfb "$DISPLAY" -screen 0 "$RESOLUTION" -ac +extension GLX +render -noreset &
+# Screen and VNC server in one: only finished pictures are sent (no torn frames), up to 60 a second, without waiting for the browser's request.
+keep Xtigervnc "$DISPLAY" -geometry "${RESOLUTION%x*}" -depth 24 -rfbport "$VNC_PORT" -PasswordFile /home/godot/.vncpass -SecurityTypes VncAuth -UseBlacklist=0 -localhost -AlwaysShared -AcceptSetDesktopSize=0 -FrameRate 60 -desktop "Fusion Godot" -ac +extension GLX +render -noreset &
 sleep 2
 keep openbox --sm-disable &
-keep x11vnc -display "$DISPLAY" -rfbport "$VNC_PORT" -rfbauth /home/godot/.vncpass -shared -forever -noxdamage -noxfixes -quiet &
 keep pulseaudio -n --daemonize=no --exit-idle-time=-1 --log-level=error -L "module-native-protocol-unix" -L "module-null-sink sink_name=game rate=48000 channels=2" &
 keep socat TCP-LISTEN:5998,bind=127.0.0.1,fork,reuseaddr EXEC:"parec --device=game.monitor --format=s16le --rate=32000 --channels=2 --latency-msec=40" &
 keep websockify --web=/opt/novnc --token-plugin TokenFile --token-source /home/godot/.targets "$NOVNC_PORT" &

@@ -3,7 +3,7 @@ FROM ubuntu:24.04
 ENV DEBIAN_FRONTEND=noninteractive DISPLAY=:99 VNC_PORT=5999 NOVNC_PORT=6080 RESOLUTION=1280x720x24
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    xvfb x11vnc openbox python3 python3-websockify \
+    tigervnc-standalone-server tigervnc-tools openbox python3 python3-websockify \
     libgl1 libgl1-mesa-dri libglib2.0-0 libx11-6 libxcursor1 libxinerama1 \
     libxrandr2 libxi6 libxrender1 libxfixes3 libxtst6 \
     libasound2t64 libpulse0 libdbus-1-3 libfontconfig1 \
